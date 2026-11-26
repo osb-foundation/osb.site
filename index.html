@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OSB — Operating System, made Basic</title>
+<meta name="description" content="OSB is a 64-bit operating system exploration with multiplatform ambitions, microkernel architecture, and DOS-inspired design philosophy. Explore the architecture, see the system in action, and follow development progress.">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" type="image/svg+xml" href="osb-logo.svg">
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="#"><img src="osb-logo.svg" alt="OSB logo"><span>OSB</span></a>
+  <nav aria-label="Primary navigation">
+    <a href="#overview">Overview</a>
+    <a href="#architecture">Architecture</a>
+    <a href="#features">Features</a>
+    <a href="#gallery">Gallery</a>
+    <a href="#releases">Releases</a>
+    <a href="#activity">Activity</a>
+  </nav>
+</header>
+
+<main>
+<section class="hero" aria-labelledby="hero-title">
+  <img src="osb-logo.svg" alt="OSB logo" class="hero-logo">
+  <h1 id="hero-title">OSB. Operating System, made Basic.</h1>
+  <p class="hero-sub">A 64-bit operating system exploration with multiplatform ambitions, microkernel architecture, and DOS-inspired interaction design. Built from scratch in freestanding C# (NativeAOT).</p>
+  <div class="cta">
+    <a href="#architecture" class="btn btn-primary">Explore Architecture</a>
+    <a href="#gallery" class="btn btn-secondary">See in Action</a>
+    <a href="#activity" class="btn btn-secondary">Follow Progress</a>
+  </div>
+</section>
+
+<section id="overview" class="section" aria-labelledby="overview-title">
+  <h2 id="overview-title">What is OSB?</h2>
+  <div class="grid grid-2">
+    <article class="card">
+      <h3>Project Summary</h3>
+      <p>OSB (Operating System, made Basic) is an exploration of operating-system architecture and system software. It targets a <strong>64-bit, multiplatform, microkernel-based OS</strong> with a <strong>DOS-inspired user experience</strong> — drive letters, backslash paths, internal commands, and external <code>.EXE</code> programs — while leveraging <strong>ext4</strong> as the on-disk filesystem for Linux tooling interoperability.</p>
+      <p>The kernel is written in <strong>freestanding C# via NativeAOT</strong>, bringing up hardware, memory management, preemptive scheduling, ring-3 execution with an <code>INT 21h</code> syscall ABI, and services for storage, networking, graphics, and input.</p>
+    </article>
+    <article class="card">
+      <h3>Design Goals</h3>
+      <ul class="goals">
+        <li><strong>DOS-like UX:</strong> Drive letters (<code>A:</code>, <code>C:</code>), <code>\</code> separators, per-drive working directories, internal commands, external programs</li>
+        <li><strong>Preemptive multitasking</strong> and <strong>multiuser</strong> model adapted to OSB conventions</li>
+        <li><strong>ext4 on-disk</strong> for Linux ecosystem interoperability (<code>mke2fs</code>, <code>debugfs</code>, <code>fsck</code>), presented DOS-like</li>
+        <li><strong><code>INT 21h</code> syscall ABI</strong> with register convention, validated pointers, and recoverable user faults</li>
+        <li><strong>Microkernel direction:</strong> Minimal ring-0, services in isolated processes</li>
+      </ul>
+    </article>
+  </div>
+  <div class="grid grid-2" style="margin-top: 2rem;">
+    <article class="card">
+      <h3>Intended Audience</h3>
+      <ul>
+        <li>Operating-system enthusiasts and researchers</li>
+        <li>Systems programmers interested in freestanding NativeAOT</li>
+        <li>Developers exploring microkernel and DOS-inspired designs</li>
+        <li>Educators and students studying OS architecture</li>
+      </ul>
+    </article>
+    <article class="card">
+      <h3>Current Development Stage</h3>
+      <p><strong>Active prototype — ring 3 with per-process address spaces implemented.</strong></p>
+      <p>The kernel boots via GRUB/Multiboot2 into long mode, runs a preemptive scheduler with per-process <code>CR3</code>, enforces ring-3 via GDT/TSS/DPL3 gate, and provides an <code>INT 21h</code> syscall surface (console, memory, filesystem read, process spawn/wait, graphics/input). Userspace shell (<code>osb.shell</code>) is migrating from the legacy in-kernel shell to a freestanding <code>SHELL.EXE</code> built on <code>osbkt</code>.</p>
+      <p><em>Status reflects <code>osb.kernel/ROADMAP.md</code> and <code>osb.shell/docs/MIGRATION.md</code> as of 2026-11.</em></p>
+    </article>
+  </div>
+</section>
+
+<section id="architecture" class="section section-alt" aria-labelledby="arch-title">
+  <h2 id="arch-title">Architecture Overview</h2>
+  <div class="architecture-diagram" aria-hidden="true">
+    <div class="layer">Userspace Apps / XWin / Shell</div>
+    <div class="layer arrow">│</div>
+    <div class="layer">osbkt (INT 21h wrappers, crt0, user.ld, OSBX tooling)</div>
+    <div class="layer arrow">│</div>
+    <div class="layer">INT 21h (ring-3 ABI, DPL3 gate, validated pointers/args)</div>
+    <div class="layer arrow">│</div>
+    <div class="layer highlight">osb.kernel (ring 0: CPU/memory/process/fs/network/graphics/devices)</div>
+    <div class="layer arrow">│</div>
+    <div class="layer">osb.core / MiniCoreLib (freestanding runtime stubs)</div>
+  </div>
+  <div class="grid grid-3" style="margin-top: 2rem;">
+    <article class="card">
+      <h3>Kernel (<code>osb.kernel</code>)</h3>
+      <p>Bootable x86-64 kernel: Multiboot2/GRUB, IDT/PIC/GDT/TSS, paging/CR3, preemptive round-robin scheduler, per-process address spaces, <code>INT 21h</code> syscall enforcement, ATA PIO, ext4 read/mount, users/sessions, Intel e1000 networking, Bochs VBE/VGA graphics, in-kernel OSLANG support.</p>
+      <a href="https://github.com/osb-foundation/osb.kernel" class="btn btn-tertiary" target="_blank" rel="noopener">View Repository</a>
+    </article>
+    <article class="card">
+      <h3>Userspace Toolkit (<code>osbkt</code>)</h3>
+      <p>Static toolkit providing C# API over <code>INT 21h</code> syscalls: <code>Syscall.cs</code> wrappers, <code>crt0.S</code> ring-3 entry, <code>user.ld</code> linker script, <code>mkosbx.py</code> OSBX image wrapper. Authoritative ABI contract in <code>docs/ABI.md</code>.</p>
+      <a href="https://github.com/osb-foundation/osbkt" class="btn btn-tertiary" target="_blank" rel="noopener">View Repository</a>
+    </article>
+    <article class="card">
+      <h3>Userspace Shell (<code>osb.shell</code>)</h3>
+      <p>Freestanding <code>SHELL.EXE</code> replacing legacy in-kernel shell. Targets <code>osb.shell → osbkt → INT 21h → kernel</code>. Migration in phases: ABI-checked startup, line editing/history/completion, prompt/env expansion, filesystem/user commands, job control, external execution.</p>
+      <a href="https://github.com/osb-foundation/osb.shell" class="btn btn-tertiary" target="_blank" rel="noopener">View Repository</a>
+    </article>
+    <article class="card">
+      <h3>GUI Stack</h3>
+      <p><strong>osb.toolkit:</strong> Minimal GUI framework (app lifecycle, controls, desktop/window manager, paint/graphics types).<br><strong>osb.xwin:</strong> Text-mode graphical window manager/desktop environment running as ring-3 program on toolkit + kernel GFX/input services.</p>
+      <a href="https://github.com/osb-foundation/osb.toolkit" class="btn btn-tertiary" target="_blank" rel="noopener">View Toolkit</a>
+      <a href="https://github.com/osb-foundation/osb.xwin" class="btn btn-tertiary" style="margin-top:.5rem;" target="_blank" rel="noopener">View XWin</a>
+    </article>
+    <article class="card">
+      <h3>OSLANG (<code>osb.oslang</code>)</h3>
+      <p>Platform scripting language: dynamic typing, OOP (classes, inheritance, interfaces, generics), events, namespaces (<code>MATH</code>, <code>FILE</code>, <code>DIR</code>, <code>DATE</code>, <code>TIME</code>, <code>I18N</code>, <code>OSL.JSON</code>, <code>OSB.NET</code>, etc.). Versioned specs 0.1→0.73. VS Code extension available.</p>
+      <a href="https://github.com/osb-foundation/osb.oslang" class="btn btn-tertiary" target="_blank" rel="noopener">View Repository</a>
+    </article>
+    <article class="card">
+      <h3>Runtime Foundation (<code>osb.core</code>)</h3>
+      <p>Shared <code>MiniCoreLib</code> — minimal runtime/type stubs for freestanding NativeAOT: no BCL, no GC, no exceptions for control flow, fixed/stack buffers. Consumed by kernel, shell, toolkit, XWin, osbkt.</p>
+      <a href="https://github.com/osb-foundation/osb.core" class="btn btn-tertiary" target="_blank" rel="noopener">View Repository</a>
+    </article>
+  </div>
+  <div class="architecture-notes" style="margin-top: 2rem;">
+    <h3>Key Architectural Decisions</h3>
+    <dl>
+      <dt>Execution Model</dt>
+      <dd>Multiboot2/GRUB boot into long mode; NativeAOT-compiled kernel; preemptive round-robin scheduler with per-process address spaces (private <code>CR3</code>, kernel identity-mapped in low region, per-process user window/block model).</dd>
+      <dt>Privilege & Syscalls</dt>
+      <dd>Ring 3 via GDT/TSS (user segments, <code>RSP0</code>), <code>INT 21h</code> syscall port with DPL3 gate; recoverable CPL3 faults (terminate offending process).</dd>
+      <dt>Storage & Filesystem</dt>
+      <dd>ATA PIO block access; ext4 reader (superblock, group descriptors, inode/extent tree, directory entries, path resolution). Mounted as <code>A:</code> with DOS presentation. Write operations (bitmaps, allocation, create/write/delete) planned.</dd>
+      <dt>Users & Sessions</dt>
+      <dd>Login/accounts, <code>PASSWD</code>/<code>SUDOERS</code> persistence under <code>A:\OSB\CONF</code>, ownership/mode commands. Multiuser permissions over ext4 (<code>uid/gid/mode</code>) planned.</dd>
+      <dt>Networking</dt>
+      <dd>Polled Intel e1000 over PCI; IPv4/ARP/ICMP/UDP helpers; DHCP client. QEMU user-net commonly used.</dd>
+      <dt>Graphics & Input</dt>
+      <dd>Bochs VBE linear framebuffer preferred, VGA 12h fallback; PS/2 keyboard (IRQ1), mouse (IRQ12), serial console (COM1/IRQ4). Kernel GFX/input services via <code>INT 21h</code>.</dd>
+    </dl>
+    <p class="note"><strong>Sources:</strong> <a href="https://github.com/osb-foundation/osb.docs/blob/main/os/kernel/architecture.md" target="_blank" rel="noopener">osb.docs/os/kernel/architecture.md</a>, <a href="https://github.com/osb-foundation/osb.kernel/blob/master/ROADMAP.md" target="_blank" rel="noopener">osb.kernel/ROADMAP.md</a>, <a href="https://github.com/osb-foundation/osb.docs/blob/main/overview/architecture.md" target="_blank" rel="noopener">osb.docs/overview/architecture.md</a></p>
+  </div>
+</section>
+
+<section id="features" class="section" aria-labelledby="features-title">
+  <h2 id="features-title">Features & Components</h2>
+  <p class="section-lead">Each entry shows the component name, a concise explanation, its current status, and a link to deeper technical material when available.</p>
+  <div class="features-table-container">
+    <table class="features-table" aria-describedby="features-title">
+      <thead>
+        <tr>
+          <th scope="col">Component</th>
+          <th scope="col">Description</th>
+          <th scope="col">Status</th>
+          <th scope="col">Reference</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>osb.kernel</code> — Boot & CPU</td>
+          <td>Multiboot2/GRUB, long mode, IDT/PIC/GDT/TSS, PIT 100 Hz, RTC</td>
+          <td><span class="status status-implemented">Implemented & Validated</span></td>
+          <td><a href="https://github.com/osb-foundation/osb.kernel" target="_blank" rel="noopener">Repository</a></td>
+        </tr>
+        <tr>
+          <td><code>osb.kernel</code> — Scheduling & Processes</td>
+          <td>Preemptive round-robin, per-process <code>CR3</code>, spawn/exit/wait, zombies/reaping, job control</td>
+          <td><span class="status status-implemented">Implemented & Validated</span></td>
+          <td><a href="https://github.com/osb-foundation/osb.kernel/blob/master/ROADMAP.md" target="_blank" rel="noopener">Roadmap §2</a></td>
+        </tr>
+        <tr>
+          <td><code>osb.kernel</code> — Ring 3 & <code>INT 21h</code> ABI</td>
+          <td>User segments/TSS, DPL3 gate, syscall table (console, memory, fs read, process, graphics/input), recoverable CPL3 faults</td>
+          <td><span class="status status-implemented">Implemented & Validated</span></td>
+          <td><a href="https://github.com/osb-foundation/osbkt/blob/master/docs/ABI.md" target="_blank" rel="noopener">ABI Contract</a></td>
+        </tr>
+        <tr>
+          <td><code>osb.kernel</code> — Storage (ATA/ext4)</td>
+          <td>ATA PIO driver; ext4 read: mount, superblock/GDT, inode/extent tree, directory entries, path resolution, <code>DIR</code>/<code>CD</code>/<code>TYPE</code></td>
+          <td><span class="status status-implemented">Implemented & Validated (read)</span></td>
+          <td><a href="https://github.com/osb-foundation/osb.docs/blob/main/os/kernel/storage-and-filesystem.md" target="_blank" rel="noopener">Docs</a></td>
+        </tr>
+        <tr>
+          <td><code>osb.kernel</code> — ext4 Write</td>
+          <td>Block/inode bitmap allocation, inode/directory updates, create/write/delete/rename/copy</td>
+          <td><span class="status status-planned">Planned</span></td>
+          <td><a href="https://github.com/osb-foundation/osb.kernel/blob/master/ROADMAP.md" target="_blank" rel="noopener">Roadmap §5</a></td>
+        </tr>
+        <tr>
+          <td><code>osb.kernel</code> — Users & Sessions</td>
+          <td>Login/accounts, <code>PASSWD</code>/<code>SUDOERS</code>, <code>USER</code>/<code>CHOWN</code>/<code>CHMOD</code>/<code>SUDO</code>, per-user homes</td>
+          <td><span class="status status-experimental">Experimental / In Development</span></td>
+          <td><a href="https://github.com/osb-foundation/osb.docs/blob/main/os/kernel/users-and-sessions.md" target="_blank" rel="noopener">Docs</a></td>
+        </tr>
+        <tr>
+          <td><code>osb.kernel</code> — Multiuser Permissions</td>
+          <td>ext4 <code>uid/gid/mode</code> enforcement, elevation/admin model</td>
+          <td><span class="status status-planned">Planned</span></td>
+          <td><a href="https://github.com/osb-foundation/osb.kernel/blob/master/ROADMAP.md" target="_blank" rel="noopener">Roadmap §6</a></td>
+        </tr>
+        <tr>
+          <td><code>osb.kernel</code> — Networking</td>
+          <td>PCI enumeration, Intel e1000, IPv4/ARP/ICMP/UDP, DHCP, <code>NET</code>/<code>PING</code>/<code>PCI</code> commands</td>
+          <td><span class="status status-implemented">Implemented & Validated</span></td>
+          <td><a href="https://github.com/osb-foundation/osb.docs/blob/main/os/kernel/networking.md" target="_blank" rel="noopener">Docs</a></td>
+        </tr>
+        <tr>
+          <td><code>osb.kernel</code> — Graphics & Input</td>
+          <td>Bochs VBE framebuffer, VGA 12h fallback, PS/2 keyboard/mouse, serial console, kernel GFX/input syscalls</td>
+          <td><span class="status status-implemented">Implemented & Validated</span></td>
+          <td><a href="https://github.com/osb-foundation/osb.docs/blob/main/os/kernel/graphics-and-input.md" target="_blank" rel="noopener">Docs</a></td>
+        </tr>
+        <tr>
+          <td><code>osb.shell</code> — Userspace Shell</td>
+          <td>Freestanding <code>SHELL.EXE</code>; line editing, history, completion, prompt/env expansion, internal commands, job control</td>
+          <td><span class="status status-experimental">Experimental / In Development</span></td>
+          <td><a href="https://github.com/osb-foundation/osb.shell/blob/master/docs/MIGRATION.md" target="_blank" rel="noopener">Migration Status</a></td>
+        </tr>
+        <tr>
+          <td><code>osbkt</code> — Userspace Toolkit</td>
+          <td>Syscall wrappers, <code>crt0.S</code>, <code>user.ld</code>, <code>mkosbx.py</code>, ABI contract</td>
+          <td><span class="status status-implemented">Implemented & Validated</span></td>
+          <td><a href="https://github.com/osb-foundation/osbkt" target="_blank" rel="noopener">Repository</a></td>
+        </tr>
+        <tr>
+          <td><code>osb.toolkit</code> / <code>osb.xwin</code> — GUI</td>
+          <td>Minimal GUI framework; text-mode window manager/desktop (Haiku-style), mouse/keyboard interaction</td>
+          <td><span class="status status-experimental">Experimental / In Development</span></td>
+          <td><a href="https://github.com/osb-foundation/osb.toolkit" target="_blank" rel="noopener">Toolkit</a> / <a href="https://github.com/osb-foundation/osb.xwin" target="_blank" rel="noopener">XWin</a></td>
+        </tr>
+        <tr>
+          <td><code>osb.oslang</code> — OSLANG</td>
+          <td>Dynamic language: OOP, events, namespaces, data formats, networking APIs; versioned specs 0.1–0.73; VS Code extension</td>
+          <td><span class="status status-implemented">Implemented & Validated</span></td>
+          <td><a href="https://github.com/osb-foundation/osb.oslang" target="_blank" rel="noopener">Repository</a></td>
+        </tr>
+        <tr>
+          <td><code>osb.core</code> — MiniCoreLib</td>
+          <td>Freestanding runtime stubs: no BCL/GC/exceptions, fixed buffers</td>
+          <td><span class="status status-implemented">Implemented & Validated</span></td>
+          <td><a href="https://github.com/osb-foundation/osb.core" target="_blank" rel="noopener">Repository</a></td>
+        </tr>
+        <tr>
+          <td>Microkernel Refactor</td>
+          <td>Move services (FS, network, graphics) to isolated user processes; minimal ring-0 core</td>
+          <td><span class="status status-planned">Planned</span></td>
+          <td><a href="https://github.com/osb-foundation/osb.kernel/blob/master/ROADMAP.md" target="_blank" rel="noopener">Roadmap</a></td>
+        </tr>
+        <tr>
+          <td>Multiplatform (ARM64, RISC-V)</td>
+          <td>Port kernel to additional architectures beyond x86-64</td>
+          <td><span class="status status-planned">Planned</span></td>
+          <td><a href="https://github.com/osb-foundation/osb.kernel/blob/master/ROADMAP.md" target="_blank" rel="noopener">Roadmap</a></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="status-legend"><strong>Status Legend:</strong> <span class="status status-implemented">Implemented & Validated</span> — Working and tested; <span class="status status-experimental">Experimental / In Development</span> — Partially working, under active development; <span class="status status-planned">Planned</span> — Designed but not yet implemented.</p>
+</section>
+
+<section id="gallery" class="section section-alt" aria-labelledby="gallery-title">
+  <h2 id="gallery-title">Gallery</h2>
+  <p class="section-lead">Screenshots, boot screens, and system visuals. Actual project assets are used where available; placeholders indicate material not yet captured.</p>
+  <div class="gallery" role="list" aria-label="OSB screenshots gallery">
+    <figure class="gallery-item" role="listitem" data-caption="Kernel boot screen (VGA text mode with serial mirror)">
+      <div class="gallery-placeholder" aria-label="Kernel boot screen placeholder">
+        <svg viewBox="0 0 800 600" aria-hidden="true"><rect fill="#0b1220" width="800" height="600"/><text x="400" y="280" text-anchor="middle" fill="#38bdf8" font-family="monospace" font-size="18">OSB Boot — VGA Text / Serial</text><text x="400" y="320" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="14">Multiboot2 → Long Mode → Kernel Init → SHELL.EXE</text></svg>
+      </div>
+      <figcaption>Kernel boot screen (VGA text mode with serial mirror)</figcaption>
+    </figure>
+    <figure class="gallery-item" role="listitem" data-caption="Userspace shell (SHELL.EXE) with line editing and history">
+      <div class="gallery-placeholder" aria-label="Userspace shell placeholder">
+        <svg viewBox="0 0 800 600" aria-hidden="true"><rect fill="#0b1220" width="800" height="600"/><text x="400" y="280" text-anchor="middle" fill="#38bdf8" font-family="monospace" font-size="18">A:\> DIR</text><text x="400" y="320" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="14">osb.shell → osbkt → INT 21h → kernel</text></svg>
+      </div>
+      <figcaption>Userspace shell (SHELL.EXE) with line editing and history</figcaption>
+    </figure>
+    <figure class="gallery-item" role="listitem" data-caption="Graphics mode (Bochs VBE framebuffer) with desktop UI">
+      <div class="gallery-placeholder" aria-label="Graphics mode placeholder">
+        <svg viewBox="0 0 800 600" aria-hidden="true"><rect fill="#0b1220" width="800" height="600"/><text x="400" y="280" text-anchor="middle" fill="#38bdf8" font-family="monospace" font-size="18">GFX Mode — Bochs VBE Linear Framebuffer</text><text x="400" y="320" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="14">osb.xwin window manager over osb.toolkit</text></svg>
+      </div>
+      <figcaption>Graphics mode (Bochs VBE framebuffer) with desktop UI</figcaption>
+    </figure>
+    <figure class="gallery-item" role="listitem" data-caption="ext4 filesystem mounted as A: with DIR output">
+      <div class="gallery-placeholder" aria-label="ext4 filesystem placeholder">
+        <svg viewBox="0 0 800 600" aria-hidden="true"><rect fill="#0b1220" width="800" height="600"/><text x="400" y="280" text-anchor="middle" fill="#38bdf8" font-family="monospace" font-size="18">A:\OSB\BIN\SHELL.EXE</text><text x="400" y="320" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="14">ext4 read: mount, inode, extent tree, path resolution</text></svg>
+      </div>
+      <figcaption>ext4 filesystem mounted as A: with DIR output</figcaption>
+    </figure>
+    <figure class="gallery-item" role="listitem" data-caption="XWin window manager (text-mode graphical desktop)">
+      <div class="gallery-placeholder" aria-label="XWin placeholder">
+        <svg viewBox="0 0 800 600" aria-hidden="true"><rect fill="#0b1220" width="800" height="600"/><text x="400" y="280" text-anchor="middle" fill="#38bdf8" font-family="monospace" font-size="18">XWin — Haiku-style Desktop</text><text x="400" y="320" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="14">Window management, taskbar, icons, mouse/keyboard</text></svg>
+      </div>
+      <figcaption>XWin window manager (text-mode graphical desktop)</figcaption>
+    </figure>
+    <figure class="gallery-item" role="listitem" data-caption="OSLANG code sample in the interpreter">
+      <div class="gallery-placeholder" aria-label="OSLANG code sample placeholder">
+        <svg viewBox="0 0 800 600" aria-hidden="true"><rect fill="#0b1220" width="800" height="600"/><text x="400" y="250" text-anchor="middle" fill="#38bdf8" font-family="monospace" font-size="16">USING OSL.CONSOLE</text><text x="400" y="280" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="14">CLASS Dog : Animal</text><text x="400" y="310" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="14">    FUNCTION Speak() PRINT "Woof!" END FUNCTION</text><text x="400" y="340" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="14">END CLASS</text></svg>
+      </div>
+      <figcaption>OSLANG code sample in the interpreter</figcaption>
+    </figure>
+  </div>
+  <p class="gallery-note"><em>Note: The gallery currently uses structured placeholders. Actual screenshots and captures will be added as the project produces verifiable visual output. Contributions of authenticated captures are welcome via the project repositories.</em></p>
+</section>
+
+<section id="releases" class="section" aria-labelledby="releases-title">
+  <h2 id="releases-title">Releases & Downloads</h2>
+  <div class="releases-status">
+    <div class="status-card status-none">
+      <h3>No Official Release Yet</h3>
+      <p>OSB is in active prototype development. There are no official distributable releases, ISO images, or installable artifacts published at this time.</p>
+      <p>The project builds a bootable <code>osb.iso</code> from source via <code>osb.kernel/build.sh</code> for development and testing in QEMU. See the <a href="#building-from-source">Building from Source</a> section below.</p>
+    </div>
+  </div>
+  <div id="building-from-source" class="build-info" style="margin-top: 2rem;">
+    <h3>Building from Source (Development)</h3>
+    <p>Developers and enthusiasts can build and run OSB locally:</p>
+    <div class="grid grid-2">
+      <article class="card">
+        <h4>Prerequisites</h4>
+        <ul>
+          <li>.NET SDK 10.x (NativeAOT/<code>ilc</code> tooling)</li>
+          <li><code>clang</code>, <code>lld</code> (<code>ld.lld</code>)</li>
+          <li><code>xorriso</code>, <code>grub-mkrescue</code> (<code>grub-pc-bin</code>)</li>
+          <li><code>nasm</code> (optional)</li>
+          <li><code>qemu-system-x86_64</code> for testing</li>
+        </ul>
+      </article>
+      <article class="card">
+        <h4>Workspace Layout</h4>
+        <pre><code>osb/
+├── osb.core/
+├── osb.kernel/
+├── osbkt/
+├── osb.shell/
+├── osb.xwin/        (optional)
+├── osb.oslang/
+└── osb.docs/</code></pre>
+      </article>
+    </div>
+    <h4>Build & Run (from <code>osb.kernel/</code>)</h4>
+    <pre><code>chmod +x build.sh
+./build.sh            # produces osb.iso
+./build.sh run        # headless: serial on stdio
+./build.sh run-gui    # VGA window (QEMU)
+./build.sh check      # validate Multiboot2 ELF</code></pre>
+    <p><em>Build expects sibling repositories checked out side by side. See <a href="https://github.com/osb-foundation/osb.docs/blob/main/overview/building-and-running.md" target="_blank" rel="noopener">osb.docs/overview/building-and-running.md</a> for details.</em></p>
+  </div>
+  <div class="future-releases" style="margin-top: 2rem;">
+    <h3>Future Release Structure</h3>
+    <p>When official releases are published, this section will show:</p>
+    <table class="releases-table" aria-describedby="releases-title">
+      <thead>
+        <tr>
+          <th scope="col">Version</th>
+          <th scope="col">Date</th>
+          <th scope="col">Target / Platform</th>
+          <th scope="col">Artifact</th>
+          <th scope="col">Release Notes</th>
+          <th scope="col">Checksums</th>
+          <th scope="col">Instructions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td colspan="7" class="empty-state">No releases published yet.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="activity" class="section section-alt" aria-labelledby="activity-title">
+  <h2 id="activity-title">Project Activity & Community</h2>
+  <div class="grid grid-2">
+    <article class="card">
+      <h3>Public Roadmap (Trello)</h3>
+      <p>The canonical project roadmap is tracked on the public Trello board:</p>
+      <p><a href="https://trello.com/b/uzVFZWqw/osb" class="btn btn-primary" target="_blank" rel="noopener">View Trello Board</a></p>
+      <p style="margin-top: 1rem;"><small>The board contains detailed cards for each architectural slice, migration phase, and implementation task. Status updates reflect the authoritative plan.</small></p>
+    </article>
+    <article class="card">
+      <h3>OSB Foundation</h3>
+      <p>The OSB Foundation is the organization behind OSB, OSLANG, and related projects:</p>
+      <p><a href="https://github.com/osb-foundation" class="btn btn-primary" target="_blank" rel="noopener">GitHub Organization</a></p>
+      <p><a href="https://github.com/osb-foundation/osb.foundationsite" class="btn btn-secondary" target="_blank" rel="noopener">Foundation Website</a></p>
+    </article>
+  </div>
+  <div class="grid grid-2" style="margin-top: 1.5rem;">
+    <article class="card">
+      <h3>Source Repositories</h3>
+      <ul class="repo-list">
+        <li><a href="https://github.com/osb-foundation/osb.kernel" target="_blank" rel="noopener"><code>osb.kernel</code></a> — Bootable x86-64 kernel</li>
+        <li><a href="https://github.com/osb-foundation/osb.shell" target="_blank" rel="noopener"><code>osb.shell</code></a> — Userspace shell</li>
+        <li><a href="https://github.com/osb-foundation/osbkt" target="_blank" rel="noopener"><code>osbkt</code></a> — Userspace syscall toolkit</li>
+        <li><a href="https://github.com/osb-foundation/osb.toolkit" target="_blank" rel="noopener"><code>osb.toolkit</code></a> — GUI framework</li>
+        <li><a href="https://github.com/osb-foundation/osb.xwin" target="_blank" rel="noopener"><code>osb.xwin</code></a> — Window manager/desktop</li>
+        <li><a href="https://github.com/osb-foundation/osb.oslang" target="_blank" rel="noopener"><code>osb.oslang</code></a> — OSLANG language</li>
+        <li><a href="https://github.com/osb-foundation/osb.core" target="_blank" rel="noopener"><code>osb.core</code></a> — MiniCoreLib runtime</li>
+        <li><a href="https://github.com/osb-foundation/osb.docs" target="_blank" rel="noopener"><code>osb.docs</code></a> — Documentation site</li>
+        <li><a href="https://github.com/osb-foundation/osb.legacy" target="_blank" rel="noopener"><code>osb.legacy</code></a> — Historical BASIC sources</li>
+      </ul>
+    </article>
+    <article class="card">
+      <h3>Key Documentation</h3>
+      <ul class="repo-list">
+        <li><a href="https://github.com/osb-foundation/osb.docs/blob/main/overview/architecture.md" target="_blank" rel="noopener">Architecture Overview</a></li>
+        <li><a href="https://github.com/osb-foundation/osb.kernel/blob/master/ROADMAP.md" target="_blank" rel="noopener">Kernel Roadmap (authoritative)</a></li>
+        <li><a href="https://github.com/osb-foundation/osb.shell/blob/master/docs/MIGRATION.md" target="_blank" rel="noopener">Shell Migration Status</a></li>
+        <li><a href="https://github.com/osb-foundation/osbkt/blob/master/docs/ABI.md" target="_blank" rel="noopener">INT 21h ABI Contract</a></li>
+        <li><a href="https://github.com/osb-foundation/osb.docs/blob/main/overview/building-and-running.md" target="_blank" rel="noopener">Building & Running</a></li>
+        <li><a href="https://github.com/osb-foundation/osb.docs/blob/main/oslang/specification/README.md" target="_blank" rel="noopener">OSLANG Specifications</a></li>
+      </ul>
+    </article>
+  </div>
+  <div class="milestones" style="margin-top: 2rem;">
+    <h3>Major Milestones (from Roadmap)</h3>
+    <div class="milestone-list">
+      <div class="milestone done">
+        <span class="milestone-status" aria-label="Completed">✓</span>
+        <div>
+          <strong>Fatia 1:</strong> Ring 3 + <code>INT 21h</code> ABI — user segments/TSS, DPL3 gate, basic syscalls, recoverable CPL3 faults, job/task management
+        </div>
+      </div>
+      <div class="milestone done">
+        <span class="milestone-status" aria-label="Completed">✓</span>
+        <div>
+          <strong>Fatia 2:</strong> Per-process address spaces — <code>CR3</code> per process, spawn/exit/wait, private memory isolation
+        </div>
+      </div>
+      <div class="milestone current">
+        <span class="milestone-status" aria-label="In Progress">▶</span>
+        <div>
+          <strong>Fatia 3:</strong> Consoles/sessions + LOGIN — multiuser login, per-session state
+        </div>
+      </div>
+      <div class="milestone pending">
+        <span class="milestone-status" aria-label="Planned">○</span>
+        <div>
+          <strong>Fatia 4:</strong> ext4 read-only — ATA PIO, superblock/GDT, inode/extent tree, directory entries, path resolution
+        </div>
+      </div>
+      <div class="milestone pending">
+        <span class="milestone-status" aria-label="Planned">○</span>
+        <div>
+          <strong>Fatia 5:</strong> ext4 read/write + DOS commands — allocation, create/write/delete/rename/copy
+        </div>
+      </div>
+      <div class="milestone pending">
+        <span class="milestone-status" aria-label="Planned">○</span>
+        <div>
+          <strong>Fatia 6:</strong> Multiuser permissions over ext4 — <code>uid/gid/mode</code> enforcement, elevation/admin
+        </div>
+      </div>
+      <div class="milestone pending">
+        <span class="milestone-status" aria-label="Planned">○</span>
+        <div>
+          <strong>Fatia 7:</strong> init + services — <code>INIT.EXE</code> as PID 1, background daemons
+        </div>
+      </div>
+      <div class="milestone pending">
+        <span class="milestone-status" aria-label="Planned">○</span>
+        <div>
+          <strong>Fatia 8:</strong> DOS comfort — env/<code>SET</code>/<code>PROMPT</code> (partially done), <code>PATH</code>, redirection, OSH/OSLANG scripting
+        </div>
+      </div>
+    </div>
+    <p class="milestone-note"><em>Milestone status derived from <a href="https://github.com/osb-foundation/osb.kernel/blob/master/ROADMAP.md" target="_blank" rel="noopener">osb.kernel/ROADMAP.md</a> and <a href="https://github.com/osb-foundation/osb.shell/blob/master/docs/MIGRATION.md" target="_blank" rel="noopener">osb.shell/docs/MIGRATION.md</a>. Check the Trello board for granular task tracking.</em></p>
+  </div>
+  <div class="changelog" style="margin-top: 2rem;">
+    <h3>Recent Updates</h3>
+    <p>For a detailed changelog, see the <a href="https://github.com/osb-foundation/osb.docs/blob/main/CHANGELOG.md" target="_blank" rel="noopener">osb.docs CHANGELOG.md</a> and individual repository commit histories. Key recent developments:</p>
+    <ul class="changelog-list">
+      <li><strong>Shell Migration:</strong> Phases 1a, 1b, 1c completed; slices 2–11 implemented (line editor, history, completion, prompt/env, FS commands, jobs, system commands, USER/CHOWN/CHMOD, ABI v6)</li>
+      <li><strong>Kernel Hardening:</strong> Pointer validation (B1), cooked input GETCHAR (B2), SPAWNPATH (B3), osbkt wrappers (B4), ABI stability (B5)</li>
+      <li><strong>Identity Foundation:</strong> Syscalls 65h–69h (getuid/setuid, login/logout, sudo/end_sudo) implemented and verified</li>
+      <li><strong>FS Write Commands:</strong> MD/RD/DEL/REN/COPY/CP/LN/TRASH implemented via syscalls 6Fh–72h</li>
+      <li><strong>OSLANG:</strong> Kernel port removed (O0, 2026-11-19); userspace OSLANG.EXE planned for O6</li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-content">
+    <div class="footer-brand">
+      <img src="osb-logo.svg" alt="OSB logo" class="footer-logo">
+      <span>OSB</span>
+    </div>
+    <nav aria-label="Footer links">
+      <a href="https://github.com/osb-foundation" target="_blank" rel="noopener">GitHub Organization</a>
+      <a href="https://trello.com/b/uzVFZWqw/osb" target="_blank" rel="noopener">Trello Board</a>
+      <a href="https://github.com/osb-foundation/osb.docs" target="_blank" rel="noopener">Documentation</a>
+      <a href="#overview">Project Overview</a>
+    </nav>
+    <p class="copyright">OSB — Operating System, made Basic. Open source under MIT License.</p>
+  </div>
+</footer>
+
+<script src="main.js"></script>
+</body>
+</html>

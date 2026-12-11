@@ -77,8 +77,8 @@ The gallery (section `#gallery`) uses structured placeholders. To add real captu
 
 The features table (`#features`) and architecture notes (`#architecture`) are sourced from:
 - `osb.kernel/ROADMAP.md` (authoritative roadmap)
-- `osb.docs/overview/architecture.md`
-- `osb.docs/os/kernel/*.md`
+- `osb.knowledge/knowledge/architecture/osb-architecture.md`
+- `osb.knowledge/knowledge/projects/osb.kernel/`
 - `osb.shell/docs/MIGRATION.md`
 - `osbkt/docs/ABI.md`
 
@@ -90,11 +90,17 @@ The features table (`#features`) and architecture notes (`#architecture`) are so
 
 ### Architecture & Specification Links
 
-Deep links in the architecture section point to `osb.docs` on GitHub. When `osb.docs` publishes to its own GitHub Pages, update links to the published URLs.
+Deep links in the architecture section point to `osb.knowledge` on GitHub
+(`osb-foundation/osb.knowledge`), the canonical documentation source.
+
+> **Access note:** `osb-foundation/osb.knowledge` is a private repository intended
+> for internal contributors. Public users cannot browse its contents; the links
+> above are the canonical source locations for internal reference and do not
+> resolve to publicly accessible pages.
 
 ### Changelog & Milestones
 
-- **Changelog:** Curated from `osb.docs/CHANGELOG.md` and repository commit histories
+- **Changelog:** Derived from repository commit histories and `osb.knowledge`
 - **Milestones:** Derived from `osb.kernel/ROADMAP.md` (Fatia 1–8) and `osb.shell/docs/MIGRATION.md`
 - Update the "Recent Updates" list in `#activity` after significant merges
 

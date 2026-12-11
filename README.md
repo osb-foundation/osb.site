@@ -93,6 +93,11 @@ The features table (`#features`) and architecture notes (`#architecture`) are so
 Deep links in the architecture section point to `osb.knowledge` on GitHub
 (`osb-foundation/osb.knowledge`), the canonical documentation source.
 
+> **Access note:** `osb-foundation/osb.knowledge` is a private repository intended
+> for internal contributors. Public users cannot browse its contents; the links
+> above are the canonical source locations for internal reference and do not
+> resolve to publicly accessible pages.
+
 ### Changelog & Milestones
 
 - **Changelog:** Derived from repository commit histories and `osb.knowledge`
